@@ -4,10 +4,18 @@ import socket
 import ssl
 import threading
 
-from dotenv import load_dotenv
-
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
+ENV_FILE = BASE_DIR / "chatroom_cert.env"
+
+if ENV_FILE.exists():
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
 
 HOST = os.getenv("CHAT_HOST", "127.0.0.1")
 PORT = int(os.getenv("CHAT_PORT", "3500"))
@@ -18,6 +26,8 @@ if raw_ca:
     CA_CERT_FILE = str(ca_path if ca_path.is_absolute() else (BASE_DIR / ca_path))
 else:
     CA_CERT_FILE = None
+
+print("HOST:", HOST, "PORT:", PORT, "CA_CERT_FILE:", CA_CERT_FILE, "EXISTS:", Path(CA_CERT_FILE).exists() if CA_CERT_FILE else False)
 
 def create_tls_socket(host: str, port: int, ca_cert_file: str | None = None) -> ssl.SSLSocket:
     context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_cert_file)
