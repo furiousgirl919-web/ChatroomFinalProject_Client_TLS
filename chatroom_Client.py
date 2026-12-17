@@ -1,20 +1,41 @@
+import os
+from pathlib import Path
 import socket
+import ssl
 import threading
 
-#HOST = os.getenv("CHAT_HOST", "hose.docker.internal") #make host something user enters personally??
-#my personal IP address is 146.86.116.89
-#PORT = int(os.getenv("CHAT_PORT", "3500"))
+from dotenv import load_dotenv
 
-HOST = "127.0.0.1"
-PORT = 3500
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
+HOST = os.getenv("CHAT_HOST", "127.0.0.1")
+PORT = int(os.getenv("CHAT_PORT", "3500"))
 
-client_socket = socket.socket(
-    socket.AF_INET,
-    socket.SOCK_STREAM
-)
+raw_ca = os.getenv("CHAT_CA_CERT")
+if raw_ca:
+    ca_path = Path(raw_ca)
+    CA_CERT_FILE = str(ca_path if ca_path.is_absolute() else (BASE_DIR / ca_path))
+else:
+    CA_CERT_FILE = None
 
-client_socket.connect((HOST, PORT))
+def create_tls_socket(host: str, port: int, ca_cert_file: str | None = None) -> ssl.SSLSocket:
+    context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_cert_file)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+
+    raw_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    raw_socket.settimeout(10)
+
+    try:
+        raw_socket.connect((host, port))
+        tls_socket = context.wrap_socket(raw_socket, server_hostname=host)
+        tls_socket.settimeout(None)
+        return tls_socket
+    except Exception:
+        raw_socket.close()
+        raise
+
+client_socket = create_tls_socket(HOST, PORT, CA_CERT_FILE)
 joined = False
 online_users = set()
 join_response = threading.Event()
@@ -38,7 +59,7 @@ def receive_messages():
             break
 
 
-def handle_status_code(message):
+def handle_status_code(message: str):
     global joined
     if message.startswith("100"):
         print("You are logged into the chatroom!")
@@ -122,7 +143,7 @@ if __name__ == "__main__":
 
         join_response.wait()
         
-    while True and joined:
+    while joined:
         print("\n ~Chatroom Menu~ \n1. Send a public message\n2. Send a private message\n3. Leave the chatroom")
         choice = input("\nEnter the number corresponding to the action you want to do: ")
 
@@ -152,5 +173,4 @@ if __name__ == "__main__":
             break
         else:
             print("That was an invalid choice. Please enter 1, 2, or 3")
-
-        
+    client_socket.close()
