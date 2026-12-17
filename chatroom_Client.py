@@ -17,7 +17,7 @@ if ENV_FILE.exists():
         value = value.strip().strip('"').strip("'")
         os.environ.setdefault(key, value)
 
-HOST = os.getenv("CHAT_HOST", "127.0.0.1")
+HOST = os.getenv("CHAT_HOST", "127.0.0.0")
 PORT = int(os.getenv("CHAT_PORT", "3500"))
 
 raw_ca = os.getenv("CHAT_CA_CERT")
@@ -27,7 +27,7 @@ if raw_ca:
 else:
     CA_CERT_FILE = None
 
-print("HOST:", HOST, "PORT:", PORT, "CA_CERT_FILE:", CA_CERT_FILE, "EXISTS:", Path(CA_CERT_FILE).exists() if CA_CERT_FILE else False)
+#print("HOST:", HOST, "PORT:", PORT, "CA_CERT_FILE:", CA_CERT_FILE, "EXISTS:", Path(CA_CERT_FILE).exists() if CA_CERT_FILE else False)
 
 def create_tls_socket(host: str, port: int, ca_cert_file: str | None = None) -> ssl.SSLSocket:
     context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_cert_file)
